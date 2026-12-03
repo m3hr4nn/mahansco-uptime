@@ -1,116 +1,117 @@
 {
   "schema_version": 1,
-  "last_sent_boundary_utc": "2026-11-25T05:30:00+00:00",
+  "last_sent_boundary_utc": "2026-12-02T05:30:00+00:00",
   "latest": {
     "schema_version": 1,
-    "boundary_utc": "2026-11-25T05:30:00+00:00",
+    "boundary_utc": "2026-12-02T05:30:00+00:00",
     "timezone": "Asia/Tehran (UTC+03:30)",
-    "window_start_utc": "2026-11-18T05:30:00+00:00",
-    "window_end_utc": "2026-11-25T05:30:00+00:00",
+    "window_start_utc": "2026-11-25T05:30:00+00:00",
+    "window_end_utc": "2026-12-02T05:30:00+00:00",
     "health": "PARTIAL DATA",
     "availability_percent": null,
-    "coverage_percent": 42.857142857142854,
-    "observed_slots": 108,
+    "coverage_percent": 33.33333333333333,
+    "observed_slots": 84,
     "expected_slots": 252,
-    "missing_slots": 144,
+    "missing_slots": 168,
     "confirmed_downtime_seconds": 0,
     "incident_count": 0,
     "longest_incident_seconds": 0,
     "longest_incident_endpoint": null,
-    "median_ms": 951.5,
-    "p95_ms": 2024,
-    "latency_samples": 96,
+    "median_ms": 936.0,
+    "p95_ms": 1925,
+    "latency_samples": 78,
     "median_change_percent": null,
     "p95_change_percent": null,
     "comparison_available": false,
-    "latest_observation_utc": "2026-11-25T03:31:48.435381+00:00",
+    "latest_observation_utc": "2026-12-01T22:36:18.232329+00:00",
     "measurement_consistent": true,
-    "freshness_seconds": 7091,
+    "freshness_seconds": 24821,
     "endpoints": {
       "Landing (mahansco.ir)": {
-        "failures": 2,
-        "samples": 18,
+        "failures": 1,
+        "samples": 14,
         "measurement_ids": [
           "3edcb2297923"
         ],
-        "observed_slots": 18,
-        "missing_slots": 24,
-        "median_ms": 1035.5,
-        "p95_ms": 1459,
-        "latency_samples": 16,
+        "observed_slots": 14,
+        "missing_slots": 28,
+        "median_ms": 1061,
+        "p95_ms": 1204,
+        "latency_samples": 13,
         "median_change_percent": null
       },
       "App SPA (app.mahansco.ir)": {
-        "failures": 2,
-        "samples": 18,
+        "failures": 1,
+        "samples": 14,
         "measurement_ids": [
           "27ebee815df4"
         ],
-        "observed_slots": 18,
-        "missing_slots": 24,
-        "median_ms": 885.5,
-        "p95_ms": 1099,
-        "latency_samples": 16,
+        "observed_slots": 14,
+        "missing_slots": 28,
+        "median_ms": 874,
+        "p95_ms": 1331,
+        "latency_samples": 13,
         "median_change_percent": null
       },
       "App health API": {
-        "failures": 2,
-        "samples": 18,
+        "failures": 1,
+        "samples": 14,
         "measurement_ids": [
           "5d1e132a72fe"
         ],
-        "observed_slots": 18,
-        "missing_slots": 24,
-        "median_ms": 776.5,
-        "p95_ms": 1111,
-        "latency_samples": 16,
+        "observed_slots": 14,
+        "missing_slots": 28,
+        "median_ms": 845,
+        "p95_ms": 1247,
+        "latency_samples": 13,
         "median_change_percent": null
       },
       "Application access check": {
-        "failures": 2,
-        "samples": 18,
+        "failures": 1,
+        "samples": 14,
         "measurement_ids": [
           "328f5c26c1ec"
         ],
-        "observed_slots": 18,
-        "missing_slots": 24,
-        "median_ms": 784.0,
-        "p95_ms": 1322,
-        "latency_samples": 16,
+        "observed_slots": 14,
+        "missing_slots": 28,
+        "median_ms": 861,
+        "p95_ms": 1240,
+        "latency_samples": 13,
         "median_change_percent": null
       },
       "Marketing API": {
-        "failures": 2,
-        "samples": 18,
+        "failures": 1,
+        "samples": 14,
         "measurement_ids": [
           "c7fa2419ede0"
         ],
-        "observed_slots": 18,
-        "missing_slots": 24,
-        "median_ms": 1889.5,
-        "p95_ms": 2654,
-        "latency_samples": 16,
+        "observed_slots": 14,
+        "missing_slots": 28,
+        "median_ms": 1713,
+        "p95_ms": 3797,
+        "latency_samples": 13,
         "median_change_percent": null
       },
       "robots.txt canary": {
-        "failures": 2,
-        "samples": 18,
+        "failures": 1,
+        "samples": 14,
         "measurement_ids": [
           "604085890c39"
         ],
-        "observed_slots": 18,
-        "missing_slots": 24,
-        "median_ms": 884.0,
-        "p95_ms": 1259,
-        "latency_samples": 16,
+        "observed_slots": 14,
+        "missing_slots": 28,
+        "median_ms": 790,
+        "p95_ms": 1735,
+        "latency_samples": 13,
         "median_change_percent": null
       }
     },
     "observations": [
-      "Coverage is 43%; treat availability as insufficient, not downtime.",
-      "Landing (mahansco.ir) had 2 failed probes; review the assertion and response evidence."
+      "Coverage is 33%; treat availability as insufficient, not downtime.",
+      "Landing (mahansco.ir) had 1 failed probes; review the assertion and response evidence.",
+      "The last sample was delayed at the report boundary; verify the Actions schedule."
     ]
   },
-  "last_delivery_utc": "2026-11-25T15:54:53.775217+00:00",
+  "last_delivery_utc": "2026-12-03T05:26:52.754869+00:00",
   "delivery_count": 1
 }
