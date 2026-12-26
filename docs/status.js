@@ -52,17 +52,20 @@ function confirmedUp(result) {
 function availability(history, name, windowMs, settings, now = Date.now()) {
   const interval = settings.expected_interval_seconds * 1000;
   const expected = Math.ceil(windowMs / interval), cutoff = now - windowMs;
-  const slots = new Map();
+  const expectedDays = Math.max(1, Math.ceil(windowMs / DAY));
+  const slots = new Map(), days = new Set();
   for (const sample of history) {
     const time = +parseTs(sample.ts), result = sample.results[name];
     if (!result || time <= cutoff || time > now || sample.boundary_anchor) continue;
     const slot = Math.min(expected - 1, Math.ceil((time - cutoff) / interval) - 1);
     slots.set(slot, (slots.get(slot) ?? true) && result.ok === true);
+    days.add(Math.min(expectedDays - 1, Math.floor((time - cutoff) / DAY)));
   }
   const observed = slots.size, successful = [...slots.values()].filter(Boolean).length;
   const coverage = observed / expected;
   return {expected, observed, successful, coverage, missing: expected - observed,
-    percent: observed && coverage >= settings.minimum_coverage ? successful / observed * 100 : null};
+    observedDays: days.size, expectedDays, dayCoverage: days.size / expectedDays,
+    percent: observed ? successful / observed * 100 : null};
 }
 function incidentsFor(history, name) {
   const incidents = [];
@@ -184,8 +187,8 @@ function setText(id, value) {
   if (node) node.textContent = value;
 }
 function availabilityHtml(value, label) {
-  const result = value.percent === null ? "Insufficient data" : `${value.percent.toFixed(2)}%`;
-  return `<div class="availability"><span>${esc(label)}</span><strong>${result}</strong><small>${(value.coverage * 100).toFixed(1)}% coverage · ${value.observed}/${value.expected} slots</small></div>`;
+  const result = value.percent === null ? "No observations" : `${value.percent.toFixed(2)}% observed`;
+  return `<div class="availability"><span>${esc(label)}</span><strong>${result}</strong><small>${value.observedDays}/${value.expectedDays} days · ${value.observed}/${value.expected} slots</small></div>`;
 }
 function trendHtml(history, name, windowMs, settings, now) {
   const buckets = historyBuckets(history, [name], windowMs, settings, now, 36);
@@ -200,6 +203,21 @@ function trendHtml(history, name, windowMs, settings, now) {
     <svg class="trend" viewBox="0 0 100 34" preserveAspectRatio="none" role="img" aria-label="Recorded response times; latest ${Math.round(latest)} milliseconds">
       <path d="M0 31 H100" class="trend-base"></path><polyline points="${points}" class="trend-line"></polyline>
     </svg>`;
+}
+const STATUS_ICONS = {
+  ok: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12.5l4.2 4.2L19 7.5" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/></svg>',
+  bad: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"/></svg>',
+  warn: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v9" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"/><circle cx="12" cy="18.2" r="1.3" fill="currentColor"/></svg>',
+  unknown: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9.4 9.2a2.7 2.7 0 1 1 4.4 2.1c-.9.7-1.8 1.3-1.8 2.7" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"/><circle cx="12" cy="18.2" r="1.3" fill="currentColor"/></svg>',
+  delayed: '<svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="8.2" fill="none" stroke="currentColor" stroke-width="2"/><path d="M12 7.5V12l3 1.8" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>',
+  stale: '<svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="8.2" fill="none" stroke="currentColor" stroke-width="2"/><path d="M12 7.5V12l3 1.8" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>'
+};
+function setSummaryIcon(tone) {
+  const node = document.getElementById("summary-icon");
+  if (!node) return;
+  const key = Object.hasOwn(STATUS_ICONS, tone) ? tone : "unknown";
+  node.className = `status-orb ${key}`;
+  node.innerHTML = STATUS_ICONS[key];
 }
 function statusEvidence(current) {
   if (!current) return "No observation was recorded.";
@@ -262,7 +280,7 @@ function serviceCard(item, history, state, settings, now, index) {
       <div><span>HTTP total</span><strong>${Number.isFinite(current?.latency_ms) ? `${current.latency_ms} ms` : "—"}</strong></div>
       <div><span>Last check</span><strong>${esc(age(now - +parseTs(st.last_check_utc || st.last_check || "")))}</strong></div>
       <div><span>TLS certificate</span>${cert}</div>
-      <div><span>Observed availability</span><strong>${avail.percent === null ? "Insufficient data" : `${avail.percent.toFixed(2)}%`}</strong><small>${(avail.coverage * 100).toFixed(0)}% coverage</small></div>
+      <div><span>Observed availability</span><strong>${avail.percent === null ? "No observations" : `${avail.percent.toFixed(2)}% observed`}</strong><small>${avail.observedDays}/${avail.expectedDays} days monitored</small></div>
     </div>
     <div class="mini-history" aria-label="${UI.rangeDays}-day observation history">${buckets.map(bucket => {
       const label = `${fmtLocal(new Date(bucket.start).toISOString())}: ${barLabels[bucket.tone]}`;
@@ -297,6 +315,7 @@ function applyServiceFilters() {
 }
 function showUnavailable(message = "We couldn’t load the latest checks. Trying again shortly.") {
   setText("summary", "Service status unavailable");
+  setSummaryIcon("unknown");
   setText("since", message);
   setText("updated", "Waiting for a verified update");
   ["count-healthy", "count-failing", "count-pending", "count-unknown", "freshness-age"].forEach(id => setText(id, "—"));
@@ -344,6 +363,7 @@ function render(history, state, now = Date.now(), weekly = null) {
     counts.pending ? ["Possible issue detected", "warn"] :
     counts.unknown ? ["Status incomplete", "unknown"] : ["All services healthy", "ok"];
   setText("summary", overall[0]);
+  setSummaryIcon(overall[1]);
   setText("since", fresh === "fresh" ? `Checked ${age(now - +parseTs(latest.ts))} · Tehran (UTC+03:30)` :
     "Waiting for a current observation.");
   setText("updated", `Latest cycle · ${fmtLocal(meta.last_run_utc)}`);

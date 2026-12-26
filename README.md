@@ -59,15 +59,21 @@ timestamped observations. Each window is divided into expected four-hour slots
 ending at the current time. A slot is observed if it has at least one check; all
 checks within that slot must succeed for it to count as successful. Extra manual
 runs cannot fill other missing slots. Raw failed observations count as failures
-for observed availability even when alert debounce absorbs them.
+for observed availability even when alert debounce absorbs them. The dashboard
+labels the percentage as observed availability and shows monitored-day and slot
+coverage beside it; missing schedules reduce coverage instead of hiding the
+observed percentage. When no observations exist the value is unavailable. Missing
+time is never credited as successful uptime or treated as endpoint downtime.
 
-The public page presents a compact single-page operations dashboard. The summary,
-freshness, active incidents and certificate/DNS warnings stay above the service
-list. Search matches public service names and hostnames; status filters and a reset
-work instantly in the browser. Each service row exposes its latest HTTP result,
-response time, check age, certificate state, observed availability and coverage.
-Expanding a row reveals recorded response-time history, probe evidence and 24-hour,
-7-day and 30-day coverage without navigating away.
+The public page presents a single-page operations dashboard with a flat navy-blue
+layout: a clear live-status hero, current overview tiles, active warnings, the
+latest weekly report, monitored services, history, incident history and monitoring
+method. Search matches public service names and hostnames; status filters and a
+reset work instantly in the browser. Each service row exposes its latest HTTP
+result, response time, check age, certificate state, observed availability and
+monitored days. Expanding a row reveals recorded response-time history, probe
+evidence and 24-hour, 7-day and 30-day observed availability without navigating
+away.
 Status data omits exact checked URLs. The public source repository still contains
 the probe configuration.
 Gray tiles show historical or unknown status; delayed checks never appear as live
@@ -77,12 +83,12 @@ the coverage threshold, amber when any recorded check failed, and gray otherwise
 It does not interpolate missing observations. Failed page fetches
 clear old status and retry automatically. Open diagnostics stay open across updates.
 
-The details report observed availability plus observed/expected slots and coverage.
-Below 90% coverage it displays insufficient data and suppresses the percentage.
-Unobserved time is never credited as successful or treated as an endpoint outage.
-Gaps longer than two expected intervals appear separately; exact missing-slot
-counts are shown for every window. Legacy daily sample tallies are retained for
-continuity but are not used to claim 30-day coverage or availability.
+The details report observed availability plus monitored days and observed/expected
+slots for every window. Unobserved time is never credited as successful or treated
+as an endpoint outage. Gaps longer than two expected intervals appear separately;
+missing schedules remain visible in the coverage counts. Legacy daily sample
+tallies are retained for continuity but are not used to claim 30-day coverage or
+availability.
 
 Probe observations and daily rollups are retained for 35 elapsed days, plus one
 predecessor per target for incident boundary context. Availability is calculated

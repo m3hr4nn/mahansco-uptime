@@ -5,51 +5,67 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="theme-color" content="#071426">
   <meta name="description" content="Live, outside-in monitoring for Mahansco public services.">
-  <title>Mahansco · Operations monitor</title>
+  <title>Mahansco · Public status</title>
   <link rel="icon" href="data:,">
   <link rel="stylesheet" href="status.css">
 </head>
 <body>
   <a class="skip-link" href="#main">Skip to monitoring dashboard</a>
   <header class="site-header">
-    <a class="brand" href="./" aria-label="Mahansco operations monitor home">
-      <span class="brand-mark" aria-hidden="true">M</span>
-      <span><strong>MAHANSCO</strong><small>STATUS</small></span>
-    </a>
-    <div class="header-meta"><span class="live-pulse" aria-hidden="true"></span><span id="updated">Loading latest observation…</span></div>
+    <div class="header-inner">
+      <a class="brand" href="./" aria-label="Mahansco operations monitor home">
+        <span class="brand-mark" aria-hidden="true">M</span>
+        <span class="brand-copy"><strong>MAHANSCO</strong><small>STATUS</small></span>
+      </a>
+      <div class="header-meta"><span class="live-pulse" aria-hidden="true"></span><span id="updated">Loading latest observation…</span></div>
+    </div>
   </header>
 
   <main id="main">
+    <section class="status-hero" aria-labelledby="summary">
+      <div class="status-hero-main">
+        <span id="summary-icon" class="status-orb unknown" aria-hidden="true">·</span>
+        <div class="status-hero-copy">
+          <p class="eyebrow">Live public service status</p>
+          <h1 id="summary" role="status" aria-live="polite">Reading monitor state…</h1>
+          <p id="since" class="lede">Loading observations.</p>
+        </div>
+      </div>
+      <div id="freshness-badge" class="freshness-badge unknown"><span aria-hidden="true">◷</span> Unknown</div>
+    </section>
+
     <section class="command-grid" aria-label="Current monitor overview">
-      <div class="panel overview-panel">
-        <section class="hero" aria-labelledby="summary">
-          <div><h1 id="summary" role="status" aria-live="polite">Reading monitor state…</h1><p id="since" class="lede">Loading observations.</p></div>
-          <div id="freshness-badge" class="freshness-badge unknown"><span aria-hidden="true">◷</span> Unknown</div>
-        </section>
-        <section id="summary-grid" class="summary-grid" aria-label="Current service summary">
+      <section class="panel overview-panel" aria-labelledby="overview-heading">
+        <div class="section-heading">
+          <div><h2 id="overview-heading">Current overview</h2><span class="section-subtitle">Latest automated probe cycle</span></div>
+        </div>
+        <div id="summary-grid" class="summary-grid" aria-label="Current service summary">
           <div class="metric"><span class="metric-label"><i class="signal ok"></i>Healthy</span><strong id="count-healthy">—</strong></div>
           <div class="metric"><span class="metric-label"><i class="signal bad"></i>Failing</span><strong id="count-failing">—</strong></div>
           <div class="metric"><span class="metric-label"><i class="signal warn"></i>Pending</span><strong id="count-pending">—</strong></div>
           <div class="metric"><span class="metric-label"><i class="signal unknown"></i>Unknown</span><strong id="count-unknown">—</strong></div>
           <div class="metric freshness-metric"><span class="metric-label">Last check</span><strong id="freshness-age">—</strong><small id="freshness-detail">Waiting</small></div>
-        </section>
-      </div>
+        </div>
+      </section>
       <section class="panel attention-panel" aria-labelledby="attention-heading">
-        <div class="section-heading"><h2 id="attention-heading">Alarms &amp; warnings</h2><span id="attention-count" class="count-pill">Checking</span></div>
+        <div class="section-heading"><div><h2 id="attention-heading">Alarms &amp; warnings</h2><span class="section-subtitle">Current open findings</span></div><span id="attention-count" class="count-pill">Checking</span></div>
         <div id="attention-list" class="attention-list"><p class="loading">Loading…</p></div>
       </section>
     </section>
 
     <section class="weekly-section panel" aria-labelledby="weekly-heading">
-      <div class="section-heading"><div><h2 id="weekly-heading">Latest weekly analysis</h2><span id="weekly-window" class="muted">First report pending</span></div><span id="weekly-health" class="count-pill">Pending</span></div>
+      <div class="section-heading">
+        <div><h2 id="weekly-heading">Latest weekly analysis</h2><span id="weekly-window" class="section-subtitle muted">First report pending</span></div>
+        <span id="weekly-health" class="count-pill">Pending</span>
+      </div>
       <div id="weekly-metrics" class="weekly-metrics"><p class="loading">No weekly report has been delivered yet.</p></div>
       <ul id="weekly-observations" class="weekly-observations"></ul>
     </section>
 
     <section class="services-section" aria-labelledby="services-heading">
       <div class="section-heading services-title">
-        <h2 id="services-heading">Services</h2>
-        <span id="results-count" class="muted">Loading…</span>
+        <div><h2 id="services-heading">Monitored services</h2><span class="section-subtitle">Response, certificate and availability evidence</span></div>
+        <span id="results-count" class="muted results-count">Loading…</span>
       </div>
       <div class="toolbar" role="search">
         <label class="search-box" for="service-search"><span aria-hidden="true">⌕</span><span class="sr-only">Search services</span>
@@ -69,7 +85,7 @@
 
     <section class="history-section" aria-labelledby="history-heading">
       <div class="section-heading">
-        <h2 id="history-heading">History</h2>
+        <div><h2 id="history-heading">Monitoring history</h2><span class="section-subtitle">Observed fleet status over time</span></div>
         <div id="range-controls" class="range-controls" aria-label="History time range">
           <button type="button" data-range="1" class="active" aria-pressed="true">24h</button>
           <button type="button" data-range="7" aria-pressed="false">7d</button>
@@ -85,8 +101,23 @@
       </div>
     </section>
 
+    <section class="bottom-grid" aria-label="Incident history and monitoring method">
+      <section class="panel incidents-panel" aria-labelledby="incident-heading">
+        <div class="section-heading"><div><h2 id="incident-heading">Incident history</h2><span class="section-subtitle">Confirmed endpoint incidents in retained history</span></div></div>
+        <div id="incident-history" class="incident-history"><p class="loading">Loading incidents…</p></div>
+      </section>
+      <section class="panel method-panel" aria-labelledby="method-heading">
+        <div class="section-heading"><div><h2 id="method-heading">How monitoring works</h2><span class="section-subtitle">Outside-in probes from GitHub Actions</span></div></div>
+        <p id="cadence" class="method-copy">Loading monitoring cadence…</p>
+        <div id="gaps" class="gaps-list"><p class="loading">Checking recent monitoring gaps…</p></div>
+      </section>
+    </section>
+
     <noscript><p class="noscript">JavaScript is required to read the monitor’s JSON observations.</p></noscript>
   </main>
+  <footer class="site-footer">
+    <p>Outside-in checks for Mahansco public services · Times shown in Asia/Tehran (UTC+03:30)</p>
+  </footer>
   <script src="status.js"></script>
 </body>
 </html>

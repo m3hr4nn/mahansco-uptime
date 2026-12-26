@@ -18,20 +18,29 @@ test("freshness boundary values, missing and future observations", () => {
   assert.equal(page.freshness("broken", settings, now), "unknown");
   assert.equal(page.freshness(iso(now + 1000), settings, now), "unknown");
 });
-test("missing schedules reduce coverage; duplicate checks cannot fill gaps", () => {
+test("missing schedules reduce coverage; availability is explicitly observed", () => {
   const complete = [9, 8, 7, 6, 5, 4, 3, 2, 1, 0].map(i => sample(now - i * 300000, true));
   let result = page.availability(complete, "Example", 3000000, settings, now);
   assert.equal(result.coverage, 1);
   assert.equal(result.percent, 100);
+  assert.equal(result.observedDays, 1);
+  assert.equal(result.expectedDays, 1);
   result = page.availability(complete.slice(-2), "Example", 3000000, settings, now);
   assert.equal(result.coverage, 0.2);
-  assert.equal(result.percent, null);
+  assert.equal(result.percent, 100);
   result = page.availability([...complete.slice(-2), ...Array(20).fill(complete.at(-1))], "Example", 3000000, settings, now);
   assert.equal(result.observed, 2);
   complete[0].results.Example.ok = false; // a debounced failure still isn't an observed success
   result = page.availability(complete, "Example", 3000000, settings, now);
   assert.equal(result.percent, 90);
   assert.equal(page.availability(complete.slice(1), "Example", 3000000, settings, now).coverage, 0.9);
+  assert.equal(page.availability([], "Example", 3000000, settings, now).percent, null);
+  const week = [0, 1, 2, 3, 4, 5, 6].map(day => sample(now - (6 - day) * 86400000 - 1000, true));
+  result = page.availability(week, "Example", 7 * 86400000, {...settings, expected_interval_seconds: 14400}, now);
+  assert.equal(result.observedDays, 7);
+  assert.equal(result.expectedDays, 7);
+  assert.equal(result.percent, 100);
+  assert.ok(result.coverage < 0.2);
 });
 test("single raw failure is not an incident; confirmed down starts immediately and recovery closes", () => {
   const history = [sample(now, true), sample(now + 300000, true, false), sample(now + 600000, false),

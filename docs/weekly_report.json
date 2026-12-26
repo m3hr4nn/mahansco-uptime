@@ -7,9 +7,14 @@
     "timezone": "Asia/Tehran (UTC+03:30)",
     "window_start_utc": "2026-12-16T05:30:00+00:00",
     "window_end_utc": "2026-12-23T05:30:00+00:00",
-    "health": "PARTIAL DATA",
-    "availability_percent": null,
-    "coverage_percent": 52.38095238095239,
+    "health": "HEALTHY",
+    "availability_percent": 100.0,
+    "coverage_percent": 100.0,
+    "observed_days": 7,
+    "expected_days": 7,
+    "observed_samples": 22,
+    "observed_checks": 132,
+    "slot_coverage_percent": 52.38095238095239,
     "observed_slots": 132,
     "expected_slots": 252,
     "missing_slots": 120,
@@ -20,9 +25,11 @@
     "median_ms": 987.0,
     "p95_ms": 2192,
     "latency_samples": 132,
-    "median_change_percent": null,
-    "p95_change_percent": null,
-    "comparison_available": false,
+    "median_change_percent": 5.223880597014925,
+    "p95_change_percent": -2.2737405260811414,
+    "comparison_available": true,
+    "comparison_note": null,
+    "sufficient_data": true,
     "latest_observation_utc": "2026-12-23T00:28:15.938186+00:00",
     "measurement_consistent": true,
     "freshness_seconds": 18104,
@@ -35,10 +42,11 @@
         ],
         "observed_slots": 22,
         "missing_slots": 20,
+        "observed_days": 7,
         "median_ms": 1116.0,
         "p95_ms": 1311,
         "latency_samples": 22,
-        "median_change_percent": null
+        "median_change_percent": 7.0503597122302155
       },
       "App SPA (app.mahansco.ir)": {
         "failures": 0,
@@ -48,10 +56,11 @@
         ],
         "observed_slots": 22,
         "missing_slots": 20,
+        "observed_days": 7,
         "median_ms": 922.0,
         "p95_ms": 1035,
         "latency_samples": 22,
-        "median_change_percent": null
+        "median_change_percent": 14.534161490683232
       },
       "App health API": {
         "failures": 0,
@@ -61,10 +70,11 @@
         ],
         "observed_slots": 22,
         "missing_slots": 20,
+        "observed_days": 7,
         "median_ms": 958.5,
         "p95_ms": 1231,
         "latency_samples": 22,
-        "median_change_percent": null
+        "median_change_percent": 16.252274105518495
       },
       "Application access check": {
         "failures": 0,
@@ -74,10 +84,11 @@
         ],
         "observed_slots": 22,
         "missing_slots": 20,
+        "observed_days": 7,
         "median_ms": 974.5,
         "p95_ms": 1245,
         "latency_samples": 22,
-        "median_change_percent": null
+        "median_change_percent": 23.982188295165393
       },
       "Marketing API": {
         "failures": 0,
@@ -87,10 +98,11 @@
         ],
         "observed_slots": 22,
         "missing_slots": 20,
+        "observed_days": 7,
         "median_ms": 1794.5,
         "p95_ms": 5203,
         "latency_samples": 22,
-        "median_change_percent": null
+        "median_change_percent": -9.139240506329115
       },
       "robots.txt canary": {
         "failures": 0,
@@ -100,15 +112,16 @@
         ],
         "observed_slots": 22,
         "missing_slots": 20,
+        "observed_days": 7,
         "median_ms": 883.0,
         "p95_ms": 1101,
         "latency_samples": 22,
-        "median_change_percent": null
+        "median_change_percent": 7.095209217707701
       }
     },
     "observations": [
-      "Coverage is 52%; treat availability as insufficient, not downtime.",
-      "The last sample was delayed at the report boundary; verify the Actions schedule."
+      "All 132 recorded endpoint checks passed; no confirmed downtime.",
+      "Application access check median HTTP total increased 24% week over week."
     ]
   },
   "last_delivery_utc": "2026-12-23T12:35:07.641074+00:00",
