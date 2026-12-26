@@ -187,7 +187,8 @@ def generate_summary(history, state, boundary):
     freshness_seconds = int((boundary - monitor.parse_timestamp(latest["ts"]).astimezone(datetime.timezone.utc)).total_seconds()) if latest else None
     latest_results = latest["results"] if latest else {}
     failed_in_window = any(value["failures"] for value in current["endpoints"].values())
-    if latest is None or freshness_seconds > settings["stale_after_seconds"]:
+    stale_boundary = latest is None or freshness_seconds > settings["stale_after_seconds"]
+    if stale_boundary:
         health = "UNKNOWN"
     elif any(latest_results.get(name, {}).get("confirmed_up") is False for name in names):
         health = "OUTAGE"
@@ -221,7 +222,7 @@ def generate_summary(history, state, boundary):
                   key=lambda item: item[1], reverse=True)
     if slow:
         observations.append(f"{slow[0][0]} median HTTP total increased {slow[0][1]:.0f}% week over week.")
-    if latest is None or freshness_seconds > settings["stale_after_seconds"]:
+    if stale_boundary:
         observations.append("No observation within the stale threshold before the boundary; verify the Actions schedule.")
     return {"schema_version": 1, "boundary_utc": boundary.isoformat(), "timezone": "Asia/Tehran (UTC+03:30)",
             "window_start_utc": start.isoformat(), "window_end_utc": boundary.isoformat(), "health": health,
@@ -238,7 +239,7 @@ def generate_summary(history, state, boundary):
             "median_change_percent": median_change if comparable else None,
             "p95_change_percent": p95_change if comparable else None,
             "comparison_available": comparable, "comparison_note": comparison_note,
-            "sufficient_data": current["sufficient_data"],
+            "sufficient_data": current["sufficient_data"], "stale": stale_boundary,
             "latest_observation_utc": current["latest_observation_utc"],
             "measurement_consistent": current["measurement_consistent"],
             "freshness_seconds": freshness_seconds, "endpoints": current["endpoints"], "observations": observations[:4]}
@@ -250,18 +251,45 @@ def _duration(seconds):
     return f"{seconds / 3600:.1f}h"
 
 
+def _latency(value):
+    if value is None:
+        return "n/a"
+    return f"{value / 1000:.2f}s" if value >= 1000 else f"{round(value)}ms"
+
+
+def _window_label(start, end):
+    if start.year == end.year:
+        return f"{start:%d %b} → {end:%d %b %Y}"
+    return f"{start:%d %b %Y} → {end:%d %b %Y}"
+
+
 def format_report(summary, test=False):
     esc = lambda value: html.escape(str(value), quote=True)
     start = monitor.parse_timestamp(summary["window_start_utc"]).astimezone(monitor.TEHRAN)
     end = monitor.parse_timestamp(summary["window_end_utc"]).astimezone(monitor.TEHRAN)
-    availability = (f"{summary['availability_percent']:.2f}% observed" if summary["availability_percent"] is not None
-                    else "insufficient data")
+    icons = {"HEALTHY": "🟢", "DEGRADED": "🟡", "OUTAGE": "🔴",
+             "PARTIAL DATA": "🟠", "UNKNOWN": "⚪"}
+    status = summary["health"]
+    availability = (f"{summary['availability_percent']:.2f}% observed"
+                    if summary["availability_percent"] is not None else "availability n/a")
     if summary["comparison_available"]:
-        change = f"median {summary['median_change_percent']:+.0f}% · p95 {summary['p95_change_percent']:+.0f}% WoW"
+        comparison = (f"median {summary['median_change_percent']:+.0f}% · "
+                      f"p95 {summary['p95_change_percent']:+.0f}%")
     else:
-        change = f"unavailable ({summary.get('comparison_note') or 'partial/incomparable coverage'})"
-    latency = (f"median {round(summary['median_ms'])}ms · p95 {round(summary['p95_ms'])}ms · n={summary['latency_samples']}"
-               if summary["median_ms"] is not None else "unavailable · n=0")
+        comparison = f"n/a ({esc(summary.get('comparison_note') or 'partial/incomparable coverage')})"
+    if summary["median_ms"] is not None:
+        latency = (f"median <code>{_latency(summary['median_ms'])}</code> · "
+                   f"p95 <code>{_latency(summary['p95_ms'])}</code> · n={summary['latency_samples']}")
+    else:
+        latency = "unavailable"
+    incidents = summary["incident_count"]
+    if incidents:
+        incident_line = (f"🚨 <b>{incidents}</b> incident{'s' if incidents != 1 else ''} · "
+                         f"{_duration(summary['confirmed_downtime_seconds'])} downtime · "
+                         f"max {_duration(summary['longest_incident_seconds'])}")
+    else:
+        incident_line = "🛡️ <b>0</b> incidents · 0m downtime"
+
     def order(item):
         change_value = item[1]["median_change_percent"]
         return item[1]["failures"], change_value if change_value is not None else float("-inf")
@@ -269,25 +297,40 @@ def format_report(summary, test=False):
     notable = []
     for name, value in ranked:
         if value["failures"]:
-            notable.append(f"• {esc(name)}: {value['failures']} failed checks")
+            count = value["failures"]
+            notable.append(f"• {esc(name)} · ❌ {count} failed check{'s' if count != 1 else ''}")
         elif value["median_change_percent"] is not None and value["median_change_percent"] >= 10:
-            notable.append(f"• {esc(name)}: median {value['median_change_percent']:+.0f}% WoW")
+            notable.append(f"• {esc(name)} · ▲ +{value['median_change_percent']:.0f}% median")
         if len(notable) == 3:
             break
-    if not notable:
-        slowest = max(((name, value["median_ms"]) for name, value in summary["endpoints"].items()
-                       if value["median_ms"] is not None), key=lambda item: item[1], default=None)
-        notable = ([f"• No failed checks or ≥10% comparable slowdowns; slowest {esc(slowest[0])} median {round(slowest[1])}ms"]
-                   if slowest else ["• No recorded endpoint observations in this window"])
-    prefix = "🧪 <b>TEST — Weekly operations report</b>" if test else "📊 <b>Weekly operations report</b>"
-    lines = [prefix, f"<i>{start:%d %b %H:%M} – {end:%d %b %H:%M} · Asia/Tehran</i>", "",
-             f"<b>Overall:</b> {esc(summary['health'])}",
-             f"<b>Availability:</b> {availability} · {summary['observed_days']}/{summary['expected_days']} days monitored · "
-             f"{summary['observed_samples']} samples · {summary['observed_checks']} endpoint checks",
-             f"<b>Incidents:</b> {summary['incident_count']} · confirmed endpoint downtime {_duration(summary['confirmed_downtime_seconds'])} · longest {_duration(summary['longest_incident_seconds'])}",
-             f"<b>HTTP total:</b> {latency}", f"<b>Comparison:</b> {change}", "", "<b>Most affected</b>", *notable, "", "<b>Observations</b>"]
-    lines.extend(f"• {esc(value)}" for value in summary["observations"])
-    lines.extend(["", f'<a href="{DASHBOARD_URL}">Open dashboard</a>'])
+    if notable:
+        watchlist = "<blockquote>🔥 <b>Watchlist</b>\n" + "\n".join(notable) + "</blockquote>"
+    elif summary.get("sufficient_data", True):
+        watchlist = "<blockquote>✅ <b>All clear</b> — no failed checks or ≥10% slowdowns</blockquote>"
+    else:
+        watchlist = "<blockquote>⚠️ <b>Limited data</b> — no failed checks recorded</blockquote>"
+
+    notes = []
+    if summary.get("stale"):
+        notes.append("⚠️ <i>Latest observation is stale at the boundary.</i>")
+    if not summary.get("measurement_consistent", True):
+        notes.append("⚠️ <i>Probe definition changed — availability and comparison withheld.</i>")
+    if not summary.get("sufficient_data", True):
+        notes.append(f"⚠️ <i>Limited coverage: {summary['observed_days']}/{summary['expected_days']} days monitored.</i>")
+
+    prefix = "🧪 <b>TEST · Weekly Ops</b> · <i>Mahansco</i>" if test else "📊 <b>Weekly Ops</b> · <i>Mahansco</i>"
+    lines = [prefix,
+             f"🗓 <i>{_window_label(start, end)} · Tehran</i>", "",
+             f"{icons.get(status, '⚪')} <b>{esc(status)}</b> · <b>{availability}</b>",
+             f"📡 {summary['observed_days']}/{summary['expected_days']} days · "
+             f"{summary['observed_samples']} runs · {summary['observed_checks']} checks",
+             incident_line,
+             f"⚡ {latency}",
+             f"📊 WoW: {comparison}", "",
+             watchlist]
+    if notes:
+        lines.extend(["", *notes])
+    lines.extend(["", f'🔗 <a href="{DASHBOARD_URL}">Open live dashboard</a>'])
     text = "\n".join(lines)
     if len(text) > 4096:
         raise ValueError("weekly report exceeds Telegram's 4096-character limit")

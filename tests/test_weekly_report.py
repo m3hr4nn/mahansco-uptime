@@ -60,6 +60,9 @@ class WeeklyReportTests(unittest.TestCase):
         self.assertEqual(summary["latency_samples"], 42)
         self.assertTrue(summary["comparison_available"])
         self.assertEqual(summary["median_change_percent"], 25)
+        text = weekly_report.format_report(summary)
+        self.assertIn("🚨 <b>1</b> incident · 8.0h downtime · max 8.0h", text)
+        self.assertIn("Example · ❌ 2 failed checks", text)
 
     def test_missing_data_is_not_downtime_or_availability(self):
         history = self.samples(self.boundary - dt.timedelta(days=7), count=2)
@@ -69,7 +72,11 @@ class WeeklyReportTests(unittest.TestCase):
         self.assertEqual(summary["confirmed_downtime_seconds"], 0)
         self.assertFalse(summary["comparison_available"])
         self.assertEqual(summary["health"], "UNKNOWN")
+        self.assertTrue(summary["stale"])
         self.assertTrue(any("stale threshold" in value for value in summary["observations"]))
+        text = weekly_report.format_report(summary)
+        self.assertIn("Latest observation is stale at the boundary.", text)
+        self.assertIn("availability n/a", text)
 
     def test_sparse_daily_observations_are_sufficient_and_comparable(self):
         previous_start = self.boundary - dt.timedelta(days=14)
@@ -107,8 +114,9 @@ class WeeklyReportTests(unittest.TestCase):
         self.assertEqual(summary["confirmed_downtime_seconds"], 0)
         self.assertTrue(any("Monitoring covered 3/7 days" in value for value in summary["observations"]))
         text = weekly_report.format_report(summary)
-        self.assertIn("insufficient data", text)
-        self.assertIn("3/7 days monitored", text)
+        self.assertIn("<b>PARTIAL DATA</b>", text)
+        self.assertIn("availability n/a", text)
+        self.assertIn("Limited coverage: 3/7 days monitored.", text)
 
     def test_previous_window_must_be_sufficient_for_comparison(self):
         previous_start = self.boundary - dt.timedelta(days=14)
@@ -118,7 +126,7 @@ class WeeklyReportTests(unittest.TestCase):
         self.assertTrue(summary["sufficient_data"])
         self.assertFalse(summary["comparison_available"])
         self.assertEqual(summary["comparison_note"], "previous window covered 2/7 days")
-        self.assertIn("unavailable (previous window covered 2/7 days)", weekly_report.format_report(summary))
+        self.assertIn("n/a (previous window covered 2/7 days)", weekly_report.format_report(summary))
 
     def test_failed_checks_degrade_health_without_inventing_incidents(self):
         previous_start = self.boundary - dt.timedelta(days=14)
@@ -131,8 +139,8 @@ class WeeklyReportTests(unittest.TestCase):
         self.assertAlmostEqual(summary["availability_percent"], 13 / 14 * 100)
         self.assertTrue(any("Example had 1 failed checks" in value for value in summary["observations"]))
         text = weekly_report.format_report(summary)
-        self.assertIn("Overall:</b> DEGRADED", text)
-        self.assertIn("Example: 1 failed checks", text)
+        self.assertIn("🟡 <b>DEGRADED</b>", text)
+        self.assertIn("Example · ❌ 1 failed check", text)
 
     def test_improvements_are_not_listed_as_most_affected(self):
         previous_start = self.boundary - dt.timedelta(days=14)
@@ -142,9 +150,11 @@ class WeeklyReportTests(unittest.TestCase):
         self.assertTrue(summary["comparison_available"])
         self.assertAlmostEqual(summary["median_change_percent"], -50)
         text = weekly_report.format_report(summary)
-        affected = text.split("<b>Most affected</b>")[1].split("<b>Observations</b>")[0]
-        self.assertNotIn("% WoW", affected)
-        self.assertIn("slowest Example median 100ms", affected)
+        watch = text.split("<blockquote>")[1].split("</blockquote>")[0]
+        self.assertIn("All clear", watch)
+        self.assertNotIn("▲", watch)
+        self.assertNotIn("-50%", watch)
+        self.assertIn("WoW: median -50% · p95 -50%", text)
 
     def test_boundary_freshness_uses_stale_threshold_not_delayed_noise(self):
         current_start = self.boundary - dt.timedelta(days=7)
@@ -168,12 +178,20 @@ class WeeklyReportTests(unittest.TestCase):
         self.assertEqual(weekly_report.percentile(list(range(1, 101)), .95), 95)
         history = self.samples(self.boundary - dt.timedelta(days=14), latency=80) + self.samples(self.boundary - dt.timedelta(days=7), latency=100)
         summary = weekly_report.generate_summary(history, self.state, self.boundary)
-        summary["observations"] = ["Unsafe <value> & evidence"]
+        summary["comparison_available"] = False
+        summary["comparison_note"] = "Unsafe <value> & evidence"
         text = weekly_report.format_report(summary, test=True)
-        self.assertIn("TEST — Weekly operations report", text)
+        self.assertIn("🧪 <b>TEST · Weekly Ops</b>", text)
         self.assertIn("Unsafe &lt;value&gt; &amp; evidence", text)
         self.assertIn("n=42", text)
+        self.assertIn("<blockquote>", text)
+        self.assertIn("<code>", text)
+        self.assertIn('<a href="https://m3hr4nn.github.io/mahansco-uptime/">', text)
+        self.assertNotIn("Weekly operations report", text)
+        self.assertLess(len(text), 800)
         self.assertLessEqual(len(text), 4096)
+        escaped = weekly_report.format_report({**summary, "comparison_note": "Good <value>"}, test=True)
+        self.assertIn("Good &lt;value&gt;", escaped)
 
     def test_delivery_failure_and_duplicate_prevention(self):
         history = self.samples(self.boundary - dt.timedelta(days=14), latency=80) + self.samples(self.boundary - dt.timedelta(days=7), latency=100)

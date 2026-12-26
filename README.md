@@ -182,8 +182,10 @@ a probe definition changed, and `HEALTHY` otherwise. Freshness warnings use the 
 threshold rather than the shorter delayed threshold, because best-effort scheduling
 commonly leaves a multi-hour gap before the Wednesday boundary. "Most affected" lists
 failed checks or comparable median latency increases of at least 10%; improvements are
-not listed as affected endpoints. The Telegram message and dashboard show monitored
-days, sample count and endpoint-check count alongside availability.
+not listed as affected endpoints. The Telegram message is a compact emoji-led card
+with bold status, code-formatted latency, WoW comparison, a watchlist blockquote and
+a dashboard link. Both the Telegram message and dashboard show monitored days, sample
+count and endpoint-check count alongside availability.
 
 `docs/weekly_report.json` records the last successfully accepted report boundary and
 feeds the dashboard summary, including daily monitoring coverage and observation
