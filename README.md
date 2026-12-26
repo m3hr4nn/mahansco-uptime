@@ -145,23 +145,43 @@ The same Actions workflow sends an independent weekly analysis each Wednesday at
 09:00 Asia/Tehran (`30 5 * * 3` UTC). Iran has used fixed UTC+03:30 since 2022.
 GitHub schedules are best effort, so 09:00 is the requested boundary, not a delivery
 SLA; a delayed run still analyzes the seven complete days ending at that boundary.
-The next report window is compared with the preceding equivalent window only when
-both meet the configured coverage threshold.
+Production GitHub schedules frequently deliver only one to four observations per day
+instead of every four-hour slot. Weekly decisions therefore use monitoring-day
+coverage: the window is divided into seven 24-hour periods from the boundary, and at
+least four periods (`MINIMUM_MONITORED_DAYS = 4`) must contain recorded observations.
+The theoretical four-hour slot coverage and actual sample/endpoint-check counts remain
+in the JSON for diagnostics, but only day coverage gates weekly conclusions.
 
 The report uses raw observations, not daily rollups. Availability is successful
-observed endpoint-slots divided by observed endpoint-slots; it is suppressed below
-90% coverage. Missing slots are monitoring gaps, never downtime. Median and
-nearest-rank p95 use individual valid `latency_ms` observations; failed semantic
-checks with a completed HTTP response remain valid latency samples. `latency_ms`
-measures from HTTP request start through the full bounded response body. The separate
-DNS preflight is excluded; historical connect, TLS, TTFB, redirect and response-size
-phases were not collected. Each new sample has a public-safe probe-definition fingerprint;
-mixed definitions suppress availability and comparison instead of silently combining
-incompatible checks. Confirmed endpoint downtime is the sum of confirmed
-incident spans, clipped to the report window; overlapping endpoints are not deduplicated.
+observed endpoint-slots divided by observed endpoint-slots and is shown only when
+monitoring-day coverage and probe definitions are sufficient; below four observed
+days it is replaced by "insufficient data". Missing checks are monitoring gaps, never
+downtime. Median and nearest-rank p95 use individual valid `latency_ms` observations;
+failed semantic checks with a completed HTTP response remain valid latency samples.
+`latency_ms` measures from HTTP request start through the full bounded response body.
+The separate DNS preflight is excluded; historical connect, TLS, TTFB, redirect and
+response-size phases were not collected. Each new sample has a public-safe
+probe-definition fingerprint; mixed definitions suppress availability and comparison
+instead of silently combining incompatible checks. Comparison with the preceding
+seven-day window requires both windows to have sufficient day coverage and one matching
+probe-definition fingerprint per endpoint; otherwise the report states why comparison
+is unavailable. Confirmed endpoint downtime is the sum of confirmed incident spans,
+clipped to the report window; overlapping endpoints are not deduplicated.
+
+Weekly overall health is `UNKNOWN` when the latest observation before the boundary is
+missing or older than the stale threshold, `OUTAGE` when the latest observation
+confirms endpoint downtime, `DEGRADED` when any check failed or a confirmed incident
+occurred during the window, `PARTIAL DATA` when fewer than four days were monitored or
+a probe definition changed, and `HEALTHY` otherwise. Freshness warnings use the stale
+threshold rather than the shorter delayed threshold, because best-effort scheduling
+commonly leaves a multi-hour gap before the Wednesday boundary. "Most affected" lists
+failed checks or comparable median latency increases of at least 10%; improvements are
+not listed as affected endpoints. The Telegram message and dashboard show monitored
+days, sample count and endpoint-check count alongside availability.
 
 `docs/weekly_report.json` records the last successfully accepted report boundary and
-feeds the dashboard summary. Workflow concurrency plus that boundary prevents normal
+feeds the dashboard summary, including daily monitoring coverage and observation
+counts. Workflow concurrency plus that boundary prevents normal
 duplicate sends. A crash or rejected Git push after Telegram accepts a message can
 still produce a duplicate on retry because Telegram and Git have no shared transaction.
 The 35-day raw retention covers the current and previous seven-day windows.

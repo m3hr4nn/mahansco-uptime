@@ -211,13 +211,18 @@ function statusEvidence(current) {
 function weeklyHtml(weekly) {
   const report = weekly?.latest;
   if (!report || report.schema_version !== 1) return null;
-  const availability = Number.isFinite(report.availability_percent) ? `${report.availability_percent.toFixed(2)}%` : "Insufficient data";
+  const availability = Number.isFinite(report.availability_percent) ? `${report.availability_percent.toFixed(2)}% observed` : "Insufficient data";
   const latency = Number.isFinite(report.median_ms) ? `${Math.round(report.median_ms)} / ${Math.round(report.p95_ms)} ms` : "Unavailable";
+  const hasDays = Number.isFinite(report.observed_days) && Number.isFinite(report.expected_days);
+  const days = hasDays ? `${report.observed_days}/${report.expected_days}` : null;
+  const coverageSmall = hasDays
+    ? `${esc(report.observed_samples ?? "—")} samples · ${esc(report.observed_checks ?? "—")} endpoint checks`
+    : `${esc(report.observed_slots)}/${esc(report.expected_slots)} observed`;
   return {window: `${fmtLocal(report.window_start_utc)} – ${fmtLocal(report.window_end_utc)}`, health: report.health,
-    metrics: `<div><span>Availability</span><strong>${availability}</strong><small>${Number(report.coverage_percent).toFixed(0)}% coverage</small></div>
-      <div><span>HTTP median / p95</span><strong>${latency}</strong><small>${esc(report.latency_samples)} valid samples</small></div>
+    metrics: `<div><span>Observed availability</span><strong>${availability}</strong><small>${hasDays ? `${esc(days)} days monitored` : `${Number(report.coverage_percent).toFixed(0)}% coverage`}</small></div>
+      <div><span>HTTP median / p95</span><strong>${latency}</strong><small>${esc(report.latency_samples)} endpoint checks</small></div>
       <div><span>Incidents</span><strong>${esc(report.incident_count)}</strong><small>${duration(report.longest_incident_seconds * 1000)} longest</small></div>
-      <div><span>Missing slots</span><strong>${esc(report.missing_slots)}</strong><small>${esc(report.observed_slots)}/${esc(report.expected_slots)} observed</small></div>`,
+      <div><span>Monitoring coverage</span><strong>${hasDays ? `${esc(days)} days` : `${esc(report.observed_slots)}/${esc(report.expected_slots)}`}</strong><small>${coverageSmall}</small></div>`,
     observations: (report.observations || []).map(value => `<li>${esc(value)}</li>`).join("")};
 }
 function renderWeekly(weekly) {
