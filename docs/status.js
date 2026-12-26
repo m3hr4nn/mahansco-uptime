@@ -250,6 +250,52 @@ function renderWeekly(weekly) {
   setHtml("weekly-metrics", view?.metrics || '<p class="muted">No weekly report has been delivered yet.</p>');
   setHtml("weekly-observations", view?.observations || "");
 }
+function renewalText(item) {
+  const kind = item?.kind;
+  const label = kind === "tls" ? `TLS · ${item.label || (item.hosts || []).join(", ")}`
+    : kind === "domain" ? `Domain · ${item.name || ""}`
+    : `${item?.name || "Renewal"}${item?.category ? ` · ${item.category}` : ""}`;
+  const days = item?.days_left;
+  if (!Number.isFinite(days)) return `${label} · ${item?.note || "expiry unknown"}`;
+  if (days < 0) return `${label} · expired ${Math.abs(days)}d ago · ${item.expires_on || ""}`;
+  return `${label} · ${days}d left · ${item.expires_on || ""}`;
+}
+function renewalIcon(item) {
+  const days = item?.days_left;
+  if (!Number.isFinite(days)) return "❔";
+  if (days < 0 || days <= 14) return "🔴";
+  if (days <= 30) return "🟠";
+  if (days <= 60) return "🟡";
+  if (days <= 90) return "🔵";
+  return "🟢";
+}
+function monthlyHtml(monthly) {
+  const report = monthly?.latest;
+  if (!report || report.schema_version !== 1) return null;
+  const availability = Number.isFinite(report.availability_percent) ? `${report.availability_percent.toFixed(2)}% observed` : "Insufficient data";
+  const latency = Number.isFinite(report.median_ms) ? `${Math.round(report.median_ms)} / ${Math.round(report.p95_ms)} ms` : "Unavailable";
+  const due = (report.expired_count || 0) + (report.due_soon_count || 0);
+  const renewals = report.renewals || [];
+  const renewalMarkup = renewals.length
+    ? renewals.slice(0, 6).map(item => `<li>${renewalIcon(item)} ${esc(renewalText(item))}</li>`).join("")
+    : '<li class="muted">No tracked renewals configured</li>';
+  const notes = [...(report.renewal_issues || []), ...(report.observations || [])];
+  return {window: report.month || fmtLocal(report.window_start_utc), health: report.health,
+    metrics: `<div><span>Observed availability</span><strong>${availability}</strong><small>${esc(report.observed_days)}/${esc(report.expected_days)} days monitored</small></div>
+      <div><span>HTTP median / p95</span><strong>${latency}</strong><small>${esc(report.latency_samples)} endpoint checks</small></div>
+      <div><span>Incidents</span><strong>${esc(report.incident_count)}</strong><small>${duration(report.longest_incident_seconds * 1000)} longest</small></div>
+      <div><span>Renewals due</span><strong>${due ? `${esc(due)} due` : "None"}</strong><small>${esc(report.unknown_expiry_count || 0)} unknown expiry · ${esc(renewals.length)} tracked</small></div>`,
+    renewals: renewalMarkup,
+    observations: notes.map(value => `<li>${esc(value)}</li>`).join("")};
+}
+function renderMonthly(monthly) {
+  const view = monthlyHtml(monthly);
+  setText("monthly-window", view?.window || "Monthly report pending");
+  setText("monthly-health", view?.health || "Pending");
+  setHtml("monthly-metrics", view?.metrics || '<p class="muted">No monthly report has been delivered yet.</p>');
+  setHtml("monthly-renewals", view?.renewals || "");
+  setHtml("monthly-observations", view?.observations || "");
+}
 function incidentHtml(incident, detailed = false) {
   const info = serviceInfo(incident.name);
   const status = incident.removed ? "Retired service" : incident.ongoing ? "Unresolved at latest observation" : "Recovered";
@@ -326,7 +372,7 @@ function showUnavailable(message = "We couldn’t load the latest checks. Trying
   setHtml("incident-history", '<p>Monitoring data is unavailable.</p>');
   setHtml("gaps", '<p>Monitoring data is unavailable.</p>');
 }
-function render(history, state, now = Date.now(), weekly = null) {
+function render(history, state, now = Date.now(), weekly = null, monthly = null) {
   const meta = state?._meta, config = meta?.config, settings = config?.settings;
   if (!Array.isArray(history) || !history.length || !settings || !Array.isArray(config.targets) || !config.targets.length ||
       !config.targets.every(t => t && typeof t.name === "string") ||
@@ -403,7 +449,8 @@ function render(history, state, now = Date.now(), weekly = null) {
     '<div class="quiet-state"><span aria-hidden="true">✓</span><div><strong>No active incidents or warnings</strong><p>The latest recorded cycle has no actionable findings.</p></div></div>');
 
   renderWeekly(weekly);
-  UI.model = {history, state, settings, now, items, weekly};
+  renderMonthly(monthly);
+  UI.model = {history, state, settings, now, items, weekly, monthly};
   setHtml("targets", items.map((item, index) => serviceCard(item, history, state, settings, now, index)
     .replace("<article class=", `<article data-name="${esc(item.name)}" class=`)).join(""));
   applyServiceFilters();
@@ -434,7 +481,7 @@ function render(history, state, now = Date.now(), weekly = null) {
 }
 function rerenderRange(days) {
   UI.rangeDays = days;
-  if (UI.model) render(UI.model.history, UI.model.state, UI.model.now, UI.model.weekly);
+  if (UI.model) render(UI.model.history, UI.model.state, UI.model.now, UI.model.weekly, UI.model.monthly);
 }
 function resetFilters() {
   UI.query = "";
@@ -492,10 +539,17 @@ async function loadPage() {
           if (UI.model) UI.model.weekly = weekly;
         }
       }).catch(() => {});
+    fetch(`monthly_report.json?_=${Date.now()}`, {cache: "no-store", signal: AbortSignal.timeout(15000)})
+      .then(response => response.ok ? response.json() : null).then(monthly => {
+        if (monthly) {
+          renderMonthly(monthly);
+          if (UI.model) UI.model.monthly = monthly;
+        }
+      }).catch(() => {});
     const interval = data[1]?._meta?.config?.settings?.refresh_seconds;
     if (Number.isFinite(interval) && interval > 0) refreshSeconds = interval;
     clearInterval(globalThis.statusClock);
-    globalThis.statusClock = setInterval(() => render(data[0], data[1], Date.now(), UI.model?.weekly), Math.min(refreshSeconds, 10) * 1000);
+    globalThis.statusClock = setInterval(() => render(data[0], data[1], Date.now(), UI.model?.weekly, UI.model?.monthly), Math.min(refreshSeconds, 10) * 1000);
   } catch (_) {
     clearInterval(globalThis.statusClock);
     showUnavailable();
@@ -504,7 +558,7 @@ async function loadPage() {
   }
 }
 if (typeof module !== "undefined") module.exports = {esc, parseTs, freshness, availability, incidentsFor,
-  gapsFor, render, hourlyHealth, historyBuckets, tileStatus, filterServices, weeklyHtml, showUnavailable, loadPage};
+  gapsFor, render, hourlyHealth, historyBuckets, tileStatus, filterServices, weeklyHtml, monthlyHtml, showUnavailable, loadPage};
 else {
   initializeUi();
   loadPage();

@@ -308,7 +308,7 @@ class PersistenceAndNotificationTests(unittest.TestCase):
         now = monitor.utcnow()
         history = [{"ts": (now - dt.timedelta(days=days)).isoformat(),
                     "results": {"Example": {"ok": False, "confirmed_up": False, "incident_started_utc": "2020-01-01T00:00:00Z"}}}
-                   for days in (60, 50, 40, 30, 1)]
+                   for days in (120, 100, 80, 30, 1)]
         retained = monitor.retain_history(history, now)
         self.assertEqual(len(retained), 3)
         self.assertTrue(retained[0]["boundary_anchor"])

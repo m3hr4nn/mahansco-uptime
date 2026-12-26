@@ -39,9 +39,10 @@ def percentile(values, fraction):
     return ordered[max(0, math.ceil(fraction * len(ordered)) - 1)]
 
 
-def _window(history, names, settings, start, end):
+def _window(history, names, settings, start, end, minimum_days=MINIMUM_MONITORED_DAYS):
     interval = settings["expected_interval_seconds"]
     expected_per_target = math.ceil((end - start).total_seconds() / interval)
+    expected_days = max(1, math.ceil((end - start).total_seconds() / 86400))
     slots = {name: {} for name in names}
     latencies = []
     endpoints = {name: {"latencies": [], "failures": 0, "samples": 0,
@@ -57,7 +58,7 @@ def _window(history, names, settings, start, end):
         latest = stamp if latest is None or stamp > latest else latest
         elapsed = (stamp - start).total_seconds()
         slot = min(expected_per_target - 1, int(elapsed // interval))
-        day = min(EXPECTED_DAYS - 1, int(elapsed // 86400))
+        day = min(expected_days - 1, int(elapsed // 86400))
         sample_has_result = False
         for name in names:
             result = sample["results"].get(name)
@@ -83,8 +84,8 @@ def _window(history, names, settings, start, end):
     successful = sum(sum(value.values()) for value in slots.values())
     slot_coverage = observed / expected if expected else 0
     monitored_days = len(observed_days)
-    day_coverage = monitored_days / EXPECTED_DAYS
-    sufficient_data = monitored_days >= MINIMUM_MONITORED_DAYS and observed_samples > 0
+    day_coverage = monitored_days / expected_days
+    sufficient_data = monitored_days >= max(1, minimum_days) and observed_samples > 0
     measurement_consistent = all(len(endpoint["measurement_ids"]) <= 1 for endpoint in endpoints.values())
     availability = (successful / observed * 100
                     if observed and sufficient_data and measurement_consistent else None)
@@ -99,7 +100,7 @@ def _window(history, names, settings, start, end):
         endpoint["measurement_ids"] = sorted(endpoint["measurement_ids"])
     return {"expected_slots": expected, "observed_slots": observed, "successful_slots": successful,
             "missing_slots": expected - observed, "slot_coverage": slot_coverage,
-            "observed_days": monitored_days, "expected_days": EXPECTED_DAYS, "day_coverage": day_coverage,
+            "observed_days": monitored_days, "expected_days": expected_days, "day_coverage": day_coverage,
             "observed_samples": observed_samples, "observed_checks": observed_checks,
             "sufficient_data": sufficient_data, "availability_percent": availability,
             "median_ms": statistics.median(latencies) if latencies else None,
@@ -170,9 +171,9 @@ def generate_summary(history, state, boundary):
         elif not same_measurements:
             comparison_note = "probe definitions differ between windows"
         elif not previous["sufficient_data"]:
-            comparison_note = f"previous window covered {previous['observed_days']}/{EXPECTED_DAYS} days"
+            comparison_note = f"previous window covered {previous['observed_days']}/{previous['expected_days']} days"
         elif not current["sufficient_data"]:
-            comparison_note = f"current window covered {current['observed_days']}/{EXPECTED_DAYS} days"
+            comparison_note = f"current window covered {current['observed_days']}/{current['expected_days']} days"
         else:
             comparison_note = "incomparable coverage"
     for name in names:
@@ -201,10 +202,10 @@ def generate_summary(history, state, boundary):
         health = "HEALTHY"
     observations = []
     if not current["sufficient_data"]:
-        observations.append(f"Monitoring covered {current['observed_days']}/{EXPECTED_DAYS} days with "
+        observations.append(f"Monitoring covered {current['observed_days']}/{current['expected_days']} days with "
                             f"{current['observed_checks']} endpoint checks; availability is insufficient, not downtime.")
-    elif current["observed_days"] < EXPECTED_DAYS:
-        observations.append(f"Monitoring covered {current['observed_days']}/{EXPECTED_DAYS} days; "
+    elif current["observed_days"] < current["expected_days"]:
+        observations.append(f"Monitoring covered {current['observed_days']}/{current['expected_days']} days; "
                             f"availability reflects recorded checks only.")
     if not current["measurement_consistent"]:
         observations.append("A probe definition changed within the window; availability and comparison are withheld.")

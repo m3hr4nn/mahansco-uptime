@@ -9,7 +9,7 @@
     "delayed_after_seconds": 18000,
     "stale_after_seconds": 28800,
     "refresh_seconds": 60,
-    "retention_days": 35,
+    "retention_days": 70,
     "minimum_coverage": 0.9,
     "notification_max_count": 50,
     "notification_max_age_hours": 48,

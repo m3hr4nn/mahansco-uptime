@@ -182,6 +182,24 @@ test("weekly summary labels insufficient legacy coverage clearly", () => {
   assert.match(report.metrics, /Insufficient data/);
   assert.match(report.metrics, /6\/12/);
 });
+test("monthly summary shows renewals, urgency and escapes renewal notes", () => {
+  const report = page.monthlyHtml({latest: {schema_version: 1, month: "December 2026",
+    window_start_utc: iso(now - 31 * 86400000), window_end_utc: iso(now), health: "HEALTHY",
+    availability_percent: 100, observed_days: 31, expected_days: 31, median_ms: 120, p95_ms: 240,
+    latency_samples: 310, incident_count: 0, longest_incident_seconds: 0, expired_count: 0,
+    due_soon_count: 1, unknown_expiry_count: 1,
+    renewals: [{kind: "tls", label: "example.com +2", days_left: 51, expires_on: "2027-02-21"},
+      {kind: "domain", name: "mahansco.ir", days_left: null, note: "not published <check>"}],
+    renewal_issues: ["TLS inspection <warning>"], observations: ["All good"]}});
+  assert.match(report.metrics, /100\.00% observed/);
+  assert.match(report.metrics, /31\/31 days monitored/);
+  assert.match(report.metrics, /1 due/);
+  assert.match(report.metrics, /1 unknown expiry/);
+  assert.match(report.renewals, /TLS · example.com \+2 · 51d left · 2027-02-21/);
+  assert.match(report.renewals, /not published &lt;check&gt;/);
+  assert.match(report.observations, /TLS inspection &lt;warning&gt;/);
+  assert.equal(page.monthlyHtml({latest: null}), null);
+});
 test("failed fetch schedules an automatic retry and a successful retry restores service status", async () => {
   const elements = documentStub();
   const original = {fetch: global.fetch, setTimeout: global.setTimeout, clearTimeout: global.clearTimeout,

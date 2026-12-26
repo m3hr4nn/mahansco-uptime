@@ -4,6 +4,7 @@ on:
   schedule:
     - cron: "17 */4 * * *"  # about every four hours; GitHub may delay or drop scheduled runs
     - cron: "30 5 * * 3"    # Wednesday 09:00 Asia/Tehran (Iran is fixed UTC+03:30)
+    - cron: "30 5 1 * *"    # 1st of month 09:00 Asia/Tehran
   workflow_dispatch:          # manual "Run workflow" button
     inputs:
       test_ping:
@@ -19,6 +20,11 @@ on:
         type: choice
         options: [none, preview, test, send, resend]
         default: none
+      monthly_report:
+        description: "Monthly report action (preview/test do not advance the delivery window)"
+        type: choice
+        options: [none, preview, test, send, resend]
+        default: none
 
 permissions:
   contents: read
@@ -29,7 +35,7 @@ concurrency:
 
 jobs:
   monitor:
-    if: ${{ (github.event_name != 'schedule' || github.event.schedule != '30 5 * * 3') && (github.event_name != 'workflow_dispatch' || inputs.weekly_report == 'none') }}
+    if: ${{ (github.event_name != 'schedule' || (github.event.schedule != '30 5 * * 3' && github.event.schedule != '30 5 1 * *')) && (github.event_name != 'workflow_dispatch' || (inputs.weekly_report == 'none' && inputs.monthly_report == 'none')) }}
     runs-on: ubuntu-latest
     timeout-minutes: 10
     permissions:
@@ -48,7 +54,7 @@ jobs:
         run: |
           python monitor.py --validate
           python -m unittest discover -s tests
-          PYTHONPYCACHEPREFIX=/tmp/mahansco-uptime-pycache python -m py_compile monitor.py
+          PYTHONPYCACHEPREFIX=/tmp/mahansco-uptime-pycache python -m py_compile monitor.py weekly_report.py monthly_report.py
 
       - name: Run monitor
         env:
@@ -117,4 +123,51 @@ jobs:
         with:
           name: weekly-report-recovery-${{ github.run_id }}
           path: docs/weekly_report.json
+          retention-days: 7
+
+  monthly-report:
+    if: ${{ github.event.schedule == '30 5 1 * *' || (github.event_name == 'workflow_dispatch' && inputs.monthly_report != 'none') }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          ref: ${{ github.ref_name }}
+          fetch-depth: 0
+
+      - uses: actions/setup-python@v6
+        with:
+          python-version: "3.12"
+
+      - name: Validate and preview monthly report
+        run: |
+          python monitor.py --validate
+          python -m unittest discover -s tests -p 'test_monthly_report.py'
+          python monthly_report.py
+
+      - name: Deliver monthly report
+        if: ${{ github.event.schedule == '30 5 1 * *' || inputs.monthly_report == 'test' || inputs.monthly_report == 'send' || inputs.monthly_report == 'resend' }}
+        env:
+          TELEGRAM_BOT_TOKEN: ${{ secrets.TELEGRAM_BOT_TOKEN }}
+          TELEGRAM_CHAT_ID: ${{ secrets.TELEGRAM_CHAT_ID }}
+          REPORT_MODE: ${{ github.event.schedule == '30 5 1 * *' && 'send' || inputs.monthly_report }}
+        run: |
+          case "$REPORT_MODE" in
+            test) python monthly_report.py --test-send ;;
+            resend) python monthly_report.py --send --resend ;;
+            *) python monthly_report.py --send ;;
+          esac
+
+      - name: Persist monthly report window
+        if: ${{ github.event.schedule == '30 5 1 * *' || inputs.monthly_report == 'send' || inputs.monthly_report == 'resend' }}
+        run: bash scripts/persist-state.sh
+
+      - name: Preserve monthly state if publication failed
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: monthly-report-recovery-${{ github.run_id }}
+          path: docs/monthly_report.json
           retention-days: 7

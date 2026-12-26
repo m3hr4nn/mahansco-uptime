@@ -10,7 +10,8 @@ are no paid monitoring dependencies.
 
 - `monitor.py` — monitoring and alerting logic
 - `weekly_report.py` — seven-day analysis, Telegram delivery and report-window tracking
-- `targets.json` — monitoring configuration
+- `monthly_report.py` — calendar-month reliability, SSL/DNS expiry and subscription-renewal reporting
+- `targets.json`, `subscriptions.json` — monitoring configuration and optional manual renewal dates
 - `.github/workflows/monitor.yml` — scheduled execution
 - `docs/index.html`, `docs/status.css`, `docs/status.js` — accessible public status page and calculations
 - `docs/state.json`, `docs/history.json`, `docs/uptime_daily.json` — generated data,
@@ -28,7 +29,7 @@ heartbeat. No public Git history is rewritten.
 ```sh
 python3 monitor.py --validate
 python3 -m unittest discover -s tests
-PYTHONPYCACHEPREFIX=/tmp/mahansco-uptime-pycache python3 -m py_compile monitor.py weekly_report.py
+PYTHONPYCACHEPREFIX=/tmp/mahansco-uptime-pycache python3 -m py_compile monitor.py weekly_report.py monthly_report.py
 node --test tests/status.test.js
 actionlint .github/workflows/monitor.yml
 bash -n scripts/persist-state.sh
@@ -90,14 +91,14 @@ missing schedules remain visible in the coverage counts. Legacy daily sample
 tallies are retained for continuity but are not used to claim 30-day coverage or
 availability.
 
-Probe observations and daily rollups are retained for 35 elapsed days, plus one
+Probe observations and daily rollups are retained for 70 elapsed days, plus one
 predecessor per target for incident boundary context. Availability is calculated
 over 24-hour, 7-day and 30-day windows. Failed Telegram notifications are retried
 from a queue capped at 50 messages and 48 hours. History is serialized as one
 compact observation per line to reduce generated file size and Git diff churn.
 Removed endpoints leave active state on the next cycle but remain in retained
 history and the incident view. Git commit history is retained independently and
-is not pruned by the 35-day data retention window.
+is not pruned by the 70-day data retention window.
 
 ## Targets and alerts
 
@@ -192,7 +193,7 @@ feeds the dashboard summary, including daily monitoring coverage and observation
 counts. Workflow concurrency plus that boundary prevents normal
 duplicate sends. A crash or rejected Git push after Telegram accepts a message can
 still produce a duplicate on retry because Telegram and Git have no shared transaction.
-The 35-day raw retention covers the current and previous seven-day windows.
+The 70-day raw retention covers current and previous seven-day and calendar-month windows.
 
 Preview locally without credentials or writes:
 
@@ -208,12 +209,54 @@ used only after reviewing the preview. Normal `send` and scheduled delivery adva
 the boundary only after the Telegram API returns `ok: true`; transport failures receive
 the existing three bounded retries and fail the workflow without advancing it.
 
+## Monthly report and renewal watchlist
+
+The same Actions workflow sends a monthly report on the first day of each month at
+09:00 Asia/Tehran (`30 5 1 * *` UTC). It analyzes the preceding calendar month with
+the same honest coverage and observed-availability rules as the weekly report, using
+half the month's 24-hour periods as the minimum monitored-day requirement, and compares
+with the month before when both windows have sufficient comparable data. Overall health,
+monitored days, sample/endpoint-check counts, incidents, downtime, median/p95 latency
+and month-over-month changes are included in a compact emoji-led Telegram card.
+
+The monthly card also contains a renewals and expiry block:
+
+- TLS certificate expiries are read from each endpoint's inspected certificate metadata
+  in `state.json`; endpoints sharing the same expiry and issuer are grouped.
+- Registration domains are derived from configured target hostnames and queried through
+  public RDAP first, then WHOIS port 43. Registries that hide expiry dates, including
+  IRNIC for `.ir` domains, are reported as unknown with a reminder instead of inventing
+  a date.
+- Optional manual renewal dates live in `subscriptions.json` (`{"items": [...]}`); see
+  `examples/subscriptions.example.json`. Each item needs `name` and `expires_on`
+  (`YYYY-MM-DD`), and may include `domain` (overrides auto-lookup for that domain),
+  `category` and `note`. This covers registrar-panel dates, hosting plans, or other
+  subscriptions that must be renewed manually.
+- Renewal entries are sorted by days remaining and highlighted by urgency: expired/≤14
+  days red, ≤30 days orange, ≤60 days yellow, ≤90 days blue, otherwise green. The
+  report marks anything due within 30 days for action and lists TLS inspection failures.
+
+Preview locally without credentials or writes:
+
+```sh
+python3 monthly_report.py
+python3 monthly_report.py --at 2027-01-01T09:00:00+03:30
+```
+
+`workflow_dispatch` exposes the same `preview`, `test`, `send`, and `resend` choices
+through the `monthly_report` input. `docs/monthly_report.json` records the last
+accepted boundary and latest summary; `test` does not advance it. Normal delivery is
+idempotent per boundary, failed Telegram delivery does not advance tracking, and a
+controlled `resend` is available after review. The 70-day history retention covers the
+current and previous calendar months.
+
 ## Scheduling, publication and recovery
 
 GitHub's scheduled workflows are best effort and may be delayed or dropped; a
 four-hour cron is an expected check cadence, not a four-hour detection guarantee. See
 [GitHub's schedule documentation](https://docs.github.com/en/actions/reference/workflows-and-actions/events-that-trigger-workflows#schedule).
-The cron is staggered to minute 17 to avoid the busiest minute. Runs have a ten-minute timeout,
+The monitor cron is staggered to minute 17 to avoid the busiest minute; Wednesday and
+first-of-month report crons use 05:30 UTC (09:00 Tehran). Runs have a ten-minute timeout,
 serialized concurrency, validation before probing, and job-scoped write permissions.
 Action major versions match the main project's approved checkout v7/setup-python v6.
 
