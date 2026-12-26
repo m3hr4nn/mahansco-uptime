@@ -1,3 +1,11 @@
 {
-  "items": []
+  "items": [
+    {
+      "name": "mahansco.ir domain renewal",
+      "domain": "mahansco.ir",
+      "expires_on": "2027-10-01",
+      "category": "Domain",
+      "note": "Domain registration expiry (IRNIC does not publish expiry publicly)"
+    }
+  ]
 }
