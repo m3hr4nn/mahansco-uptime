@@ -168,12 +168,12 @@ def generate_summary(history, state, boundary):
     if not comparable:
         if not current["measurement_consistent"] or not previous["measurement_consistent"]:
             comparison_note = "probe definition changed"
-        elif not same_measurements:
-            comparison_note = "probe definitions differ between windows"
         elif not previous["sufficient_data"]:
             comparison_note = f"previous window covered {previous['observed_days']}/{previous['expected_days']} days"
         elif not current["sufficient_data"]:
             comparison_note = f"current window covered {current['observed_days']}/{current['expected_days']} days"
+        elif not same_measurements:
+            comparison_note = "probe definitions differ between windows"
         else:
             comparison_note = "incomparable coverage"
     for name in names:
