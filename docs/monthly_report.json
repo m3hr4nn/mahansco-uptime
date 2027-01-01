@@ -1,5 +1,158 @@
 {
   "schema_version": 1,
-  "last_sent_boundary_utc": null,
-  "latest": null
+  "last_sent_boundary_utc": "2027-01-01T05:30:00+00:00",
+  "latest": {
+    "schema_version": 1,
+    "boundary_utc": "2027-01-01T05:30:00+00:00",
+    "month": "December 2026",
+    "timezone": "Asia/Tehran (UTC+03:30)",
+    "window_start_utc": "2026-12-01T05:30:00+00:00",
+    "window_end_utc": "2027-01-01T05:30:00+00:00",
+    "health": "HEALTHY",
+    "availability_percent": 100.0,
+    "coverage_percent": 100.0,
+    "observed_days": 31,
+    "expected_days": 31,
+    "observed_samples": 75,
+    "observed_checks": 450,
+    "slot_coverage_percent": 39.247311827956985,
+    "observed_slots": 438,
+    "expected_slots": 1116,
+    "missing_slots": 678,
+    "confirmed_downtime_seconds": 0,
+    "incident_count": 0,
+    "longest_incident_seconds": 0,
+    "longest_incident_endpoint": null,
+    "median_ms": 985.0,
+    "p95_ms": 2332,
+    "latency_samples": 450,
+    "median_change_percent": null,
+    "p95_change_percent": null,
+    "comparison_available": false,
+    "comparison_note": "previous month covered 10/30 days",
+    "sufficient_data": true,
+    "stale": false,
+    "latest_observation_utc": "2027-01-01T01:23:19.649672+00:00",
+    "measurement_consistent": true,
+    "freshness_seconds": 14800,
+    "endpoints": {
+      "Landing (mahansco.ir)": {
+        "failures": 0,
+        "samples": 75,
+        "measurement_ids": [
+          "3edcb2297923"
+        ],
+        "observed_slots": 73,
+        "missing_slots": 113,
+        "observed_days": 31,
+        "median_ms": 1075,
+        "p95_ms": 1447,
+        "latency_samples": 75,
+        "median_change_percent": null
+      },
+      "App SPA (app.mahansco.ir)": {
+        "failures": 0,
+        "samples": 75,
+        "measurement_ids": [
+          "27ebee815df4"
+        ],
+        "observed_slots": 73,
+        "missing_slots": 113,
+        "observed_days": 31,
+        "median_ms": 848,
+        "p95_ms": 1124,
+        "latency_samples": 75,
+        "median_change_percent": null
+      },
+      "App health API": {
+        "failures": 0,
+        "samples": 75,
+        "measurement_ids": [
+          "5d1e132a72fe"
+        ],
+        "observed_slots": 73,
+        "missing_slots": 113,
+        "observed_days": 31,
+        "median_ms": 927,
+        "p95_ms": 1278,
+        "latency_samples": 75,
+        "median_change_percent": null
+      },
+      "Application access check": {
+        "failures": 0,
+        "samples": 75,
+        "measurement_ids": [
+          "328f5c26c1ec"
+        ],
+        "observed_slots": 73,
+        "missing_slots": 113,
+        "observed_days": 31,
+        "median_ms": 924,
+        "p95_ms": 1265,
+        "latency_samples": 75,
+        "median_change_percent": null
+      },
+      "Marketing API": {
+        "failures": 0,
+        "samples": 75,
+        "measurement_ids": [
+          "c7fa2419ede0"
+        ],
+        "observed_slots": 73,
+        "missing_slots": 113,
+        "observed_days": 31,
+        "median_ms": 1847,
+        "p95_ms": 4997,
+        "latency_samples": 75,
+        "median_change_percent": null
+      },
+      "robots.txt canary": {
+        "failures": 0,
+        "samples": 75,
+        "measurement_ids": [
+          "604085890c39"
+        ],
+        "observed_slots": 73,
+        "missing_slots": 113,
+        "observed_days": 31,
+        "median_ms": 879,
+        "p95_ms": 1422,
+        "latency_samples": 75,
+        "median_change_percent": null
+      }
+    },
+    "observations": [
+      "All 450 recorded endpoint checks passed; no confirmed downtime."
+    ],
+    "renewals": [
+      {
+        "kind": "tls",
+        "name": "TLS",
+        "expires_on": "2027-02-21",
+        "days_left": 51,
+        "issuer": "Let's Encrypt",
+        "hosts": [
+          "api.mahansco.ir",
+          "app.mahansco.ir",
+          "mahansco.ir"
+        ],
+        "source": "state",
+        "label": "mahansco.ir +2"
+      },
+      {
+        "kind": "domain",
+        "name": "mahansco.ir",
+        "expires_on": "2027-10-01",
+        "days_left": 273,
+        "source": "manual",
+        "note": "Domain registration expiry (IRNIC does not publish expiry publicly)"
+      }
+    ],
+    "renewal_issues": [],
+    "expired_count": 0,
+    "due_soon_count": 0,
+    "unknown_expiry_count": 0
+  },
+  "last_delivery_utc": "2027-01-01T13:53:32.125942+00:00",
+  "delivery_count": 1
 }
